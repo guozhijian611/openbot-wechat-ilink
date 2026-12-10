@@ -1,6 +1,6 @@
 {
   "name": "openbot-wechat-ilink",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local OpenBot WeChat iLink bridge exposed as an MCP stdio server",
   "license": "MIT",
   "repository": {
