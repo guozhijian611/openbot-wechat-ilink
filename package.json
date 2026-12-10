@@ -1,7 +1,19 @@
 {
   "name": "openbot-wechat-ilink",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Local OpenBot WeChat iLink bridge exposed as an MCP stdio server",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/guozhijian611/openbot-wechat-ilink.git"
+  },
+  "homepage": "https://github.com/guozhijian611/openbot-wechat-ilink#readme",
+  "files": [
+    "src/",
+    "README.md",
+    "PRIVACY.md",
+    "LICENSE"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22"

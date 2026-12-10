@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="WeChat iLink bridge">
+  <rect width="128" height="128" rx="28" fill="#e8f5e9"/>
+  <path d="M22 47c0-17 16-30 37-30s37 13 37 30-16 30-37 30c-4 0-8-.5-11-1.4L30 84l3-16C26 62 22 55 22 47Z" fill="#20a464"/>
+  <path d="M53 80c2 14 16 24 34 24 3 0 6-.4 9-1l13 7-3-13c6-4 10-10 10-17 0-13-13-24-30-24-15 0-28 10-30 24Z" fill="#16834f"/>
+  <circle cx="46" cy="47" r="4" fill="white"/><circle cx="70" cy="47" r="4" fill="white"/>
+  <circle cx="78" cy="80" r="3" fill="white"/><circle cx="96" cy="80" r="3" fill="white"/>
+</svg>

@@ -4,6 +4,8 @@
 
 ## 安装与使用
 
+OpenBot Marketplace 目录提交尚在准备中，尚未上架。目录草稿通过固定 Git 提交 SHA 的 `npx` 命令安装，不依赖 npm 上可变的 `latest` 标签。独立运行/开发时：
+
 ```sh
 npm install
 npm start -- agents
