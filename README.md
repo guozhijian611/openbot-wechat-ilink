@@ -11,7 +11,7 @@ npm start -- run --agent <agent-id>
 npm start -- logout
 ```
 
-MCP client 可通过已安装的 `openbot-wechat-ilink-mcp` 命令启动本 façade。工具包括 `list_agents`、`bridge_status`、`bridge_start` 和 `bridge_stop`；启动后须在本机终端完成微信扫码确认。工具不返回 token 或微信正文，也不支持主动发送微信消息。
+MCP client 可通过已安装的 `openbot-wechat-ilink-mcp` 命令启动本 façade。工具包括 `list_agents`、`bridge_status`、`bridge_start`、`bridge_qr_status` 和 `bridge_stop`。`bridge_start` 返回供微信扫描的二维码 URL，`bridge_qr_status` 读取扫码状态；请尽快扫码并在手机确认，过期后停止并重新启动以换新码。需要手机验证码的账号暂不支持。二维码 URL 是短时授权材料，请勿转发或记录到公开日志。工具不返回 bot token 或微信正文，也不支持主动发送微信消息。
 
 ## 权限与隐私
 
@@ -23,7 +23,7 @@ MCP client 可通过已安装的 `openbot-wechat-ilink-mcp` 命令启动本 faç
 npm test
 ```
 
-mock 测试覆盖 MCP stdio 握手、工具发现/调用、stdout 协议纯净性及业务协议；没有真实微信联调。实际扫码由用户执行：启用 Local scripts 后运行 `npm start -- run --agent <agent-id>`，用微信扫描并确认二维码，再发测试消息。当前不支持手机验证码、自动刷新二维码、媒体或群聊。
+mock 测试覆盖 MCP stdio 握手、工具发现/调用、扫码交互、停止等待后台轮询退出、stdout 协议纯净性及业务协议；没有真实微信联调。实际扫码由用户在 MCP 客户端执行 `bridge_start` 后完成，并可通过 `bridge_qr_status` 查询，再发测试消息。当前不支持手机验证码、自动刷新二维码、媒体或群聊。
 
 OpenBot Marketplace 目录集成尚待审查，本仓库不声称已上架。项目为独立社区项目，非 OpenBot 或腾讯官方产品。
 

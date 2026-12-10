@@ -14,10 +14,11 @@ export function parseArgs(args) {
   return null;
 }
 
-export async function runBridge({ agentId, client, io = console, fetchImpl = fetch, signal, store = createDpapi() } = {}) {
+export async function runBridge({ agentId, client, io = console, fetchImpl = fetch, signal, store = createDpapi(), onQr = () => {}, onQrStatus = () => {} } = {}) {
   const saved = await store.load();
   if (saved?.credentials?.token) return runAuthenticated({ agentId, client, io, fetchImpl, signal, store, credentials: saved.credentials, saved });
   const qr = await requestQr({ fetchImpl });
+  onQr({ url: qr.url });
   io.log(`Scan this WeChat QR URL with WeChat: ${qr.url}`);
   let session = qr.qrcode;
   let apiBaseUrl = ILINK_BASE_URL;
@@ -25,6 +26,7 @@ export async function runBridge({ agentId, client, io = console, fetchImpl = fet
   while (!signal?.aborted) {
     const status = await pollQrStatus({ qrcode: session, baseUrl: apiBaseUrl, fetchImpl, signal });
     const mapped = applyQrStatus(status, apiBaseUrl);
+    onQrStatus({ state: mapped.state, verifyCodeRequired: mapped.state === 'need_verifycode' });
     apiBaseUrl = mapped.nextBaseUrl;
     if (mapped.state === 'confirmed') { credentials = mapped; break; }
     if (['expired', 'verify_code_blocked', 'binded_redirect'].includes(mapped.state)) throw new Error(`QR login ended: ${mapped.state}`);
