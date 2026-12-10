@@ -1,8 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { ILinkQrError, ILINK_BASE_URL } from './ilink-qr.mjs';
 
-export async function sendReply({ fetchImpl = fetch, baseUrl = ILINK_BASE_URL, token, chatId, contextToken, text, signal } = {}) {
-  if (!token || !chatId || !contextToken || !text) throw new TypeError('token, chatId, contextToken and text are required');
+export function replyClientId(messageId) {
+  if (!messageId) throw new TypeError('messageId is required');
+  return `obwx-${createHash('sha256').update(String(messageId)).digest('hex').slice(0, 40)}`;
+}
+
+export async function sendReply({ fetchImpl = fetch, baseUrl = ILINK_BASE_URL, token, chatId, contextToken, text, messageId, clientId = messageId ? replyClientId(messageId) : undefined, signal } = {}) {
+  if (!token || !chatId || !contextToken || !text || !clientId) throw new TypeError('token, chatId, contextToken, text and stable clientId are required');
   const url = new URL('/ilink/bot/sendmessage', baseUrl);
   let response;
   try {
@@ -10,7 +15,7 @@ export async function sendReply({ fetchImpl = fetch, baseUrl = ILINK_BASE_URL, t
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, AuthorizationType: 'ilink_bot_token' },
       body: JSON.stringify({ msg: {
-        from_user_id: '', to_user_id: chatId, client_id: randomUUID(), message_type: 2, message_state: 2,
+        from_user_id: '', to_user_id: chatId, client_id: clientId, message_type: 2, message_state: 2,
         context_token: contextToken,
         item_list: [{ type: 1, text_item: { text } }],
       } }),
@@ -38,7 +43,7 @@ export function createInboundRouter({ agentClient, agentId, send = sendReply, se
     const work = (async () => {
       const { answer } = await agentClient.ask(agentId, text, { clientMessageId: `wechat:${id}` });
       if (!answer?.trim()) return { status: 'empty_answer' };
-      await send({ ...sendOptions, chatId, contextToken, text: answer });
+      await send({ ...sendOptions, messageId: id, clientId: replyClientId(id), chatId, contextToken, text: answer });
       seen.add(id);
       if (seen.size > seenLimit) seen.delete(seen.values().next().value);
       return { status: 'replied' };

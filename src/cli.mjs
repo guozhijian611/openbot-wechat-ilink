@@ -1,5 +1,3 @@
-import { createInterface } from 'node:readline/promises';
-import { stdin, stdout } from 'node:process';
 import { OpenBotClient } from './openbot-client.mjs';
 import { requestQr, pollQrStatus, applyQrStatus, ILINK_BASE_URL } from './ilink-qr.mjs';
 import { fetchUpdates, UpdateConsumer, pollOnceWithRetry } from './ilink-updates.mjs';
@@ -20,7 +18,7 @@ export async function runBridge({ agentId, client, io = console, fetchImpl = fet
   const saved = await store.load();
   if (saved?.credentials?.token) return runAuthenticated({ agentId, client, io, fetchImpl, signal, store, credentials: saved.credentials, saved });
   const qr = await requestQr({ fetchImpl });
-  io.log(`Scan this WeChat QR URL: ${qr.url}`);
+  io.log(`Scan this WeChat QR URL with WeChat: ${qr.url}`);
   let session = qr.qrcode;
   let apiBaseUrl = ILINK_BASE_URL;
   let credentials;

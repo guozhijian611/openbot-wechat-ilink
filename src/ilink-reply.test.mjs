@@ -1,15 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendReply, createInboundRouter } from './ilink-reply.mjs';
+import { sendReply, createInboundRouter, replyClientId } from './ilink-reply.mjs';
 
 const incoming = (overrides = {}) => ({ message_id: 'm1', from_user_id: 'chat-1', context_token: 'ctx-secret', item_list: [{ type: 1, text_item: { text: 'Hi' } }], ...overrides });
 
 test('sends reply only to provided chat and context', async () => {
   let request;
-  await sendReply({ token: 'test', chatId: 'chat-1', contextToken: 'ctx-1', text: 'Hello', fetchImpl: async (_url, init) => { request = JSON.parse(init.body); return new Response('{"ret":0}', { status: 200 }); } });
+  await sendReply({ token: 'test', chatId: 'chat-1', contextToken: 'ctx-1', text: 'Hello', messageId: 'm1', fetchImpl: async (_url, init) => { request = JSON.parse(init.body); return new Response('{"ret":0}', { status: 200 }); } });
   assert.equal(request.msg.to_user_id, 'chat-1');
   assert.equal(request.msg.context_token, 'ctx-1');
   assert.equal(request.msg.item_list[0].text_item.text, 'Hello');
+  assert.equal(request.msg.client_id, replyClientId('m1'));
+});
+
+test('reply id is stable across router restarts/retries for the same inbound message', async () => {
+  const ids = [];
+  for (let n = 0; n < 2; n++) {
+    const handle = createInboundRouter({ agentId: 'a', agentClient: { ask: async () => ({ answer: 'reply' }) }, send: async ({ clientId }) => ids.push(clientId) });
+    await handle(incoming());
+  }
+  assert.equal(ids[0], ids[1]);
 });
 
 test('routes once and suppresses duplicate inbound message', async () => {
