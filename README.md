@@ -1,26 +1,33 @@
 ﻿# OpenBot WeChat iLink
 
-本机运行的微信 iLink 桥接 CLI。需要 Node.js 22+、同一台电脑上的 OpenBot，以及在 OpenBot 权限设置中为所选 Agent 开启 **Local scripts**。
+本机运行的微信 iLink 桥接 CLI。Node.js 22+，当前持久化仅支持 Windows（使用当前 Windows 用户 DPAPI）。
 
 ## 使用
 
 ```sh
 npm start -- agents
 npm start -- run --agent <agent-id>
+npm start -- logout
 npm test
 ```
 
-先用 `agents` 查看允许 Local scripts 的 Agent，再明确指定主 Agent。运行后会显示扫码链接；扫码授权后开始接收微信文本消息。Ctrl+C 停止。仅将 Agent 最终答复发回原始发送人和 `context_token` 对应会话，不主动发起新会话。
+先在 OpenBot 的 Agent Permissions 中为目标主 Bot 开启 Local scripts，然后查看 agents 并指定 Agent。扫码后 CLI 持续处理文本消息，仅将最终答复回发到原微信会话。Ctrl+C 停止。`logout` 删除本地 iLink 凭证和游标/去重状态。
 
 ## 安全与部署
 
-OpenBot Local scripts 默认关闭，须由用户/管理员在 Agent 的 Permissions 中启用。它只监听 `127.0.0.1`，令牌文件位于 `%APPDATA%\\OpenBot\\automation`（Windows）、`~/Library/Application Support/OpenBot/automation`（macOS）或 `~/.config/OpenBot/automation`（Linux）。桥接须在 OpenBot 主机以同一 OS 用户运行；远程/托管部署不能访问回环 API，不支持把令牌代理到网络。
+Windows 上授权状态通过 PowerShell 调用 `ProtectedData`，按 `CurrentUser` 范围加密；进程标准输入传递待加密数据，磁盘只写密文并原子替换文件。DPAPI 密文保存在 `%APPDATA%\\OpenBot\\WeChatILink\\wechat-ilink.state.dpapi`。不要复制该文件到其他用户配置或仓库。非 Windows 平台拒绝持久化，不回退明文。
 
-当前 iLink token、更新游标和去重集合只保存在内存。重启后需重新扫码；断开/解绑命令、持久化凭证与去重状态、手机验证码交互和二维码自动刷新尚未实现。遇到扫码过期、消息处理失败或发送失败时请停止并重新运行；游标在处理成功前不确认，消息会在下一轮重试。Node 进程崩溃时可能再次处理最近消息，因此 Agent 请求使用稳定 `clientMessageId` 幂等键。
+OpenBot Local scripts 默认关闭，需由用户/管理员开启；其服务仅监听 `127.0.0.1`。桥接须运行在 OpenBot 主机、同一 OS 用户下。远程/托管部署不支持，不要代理 Local scripts bearer token。
 
-## 实现范围
+客户端仅处理文本，按 message_id 去重；只有回复成功后才确认 cursor。重启后恢复游标与已处理 ID。Agent 处理中断但回复尚未成功时，会沿用 `wechat:<message_id>` 幂等键重试。
 
-扫码、iLink 长轮询、文本消息路由、最终回复和 CLI 均有 mock 测试；尚未使用真实微信账号验证。图片、语音、文件和群聊未纳入本版。
+## 状态与验证
+
+扫码、长轮询、Agent 路由、原会话回复和 Windows DPAPI 的逻辑均由 mock 测试覆盖；未用真实微信账号测试。手机验证码交互、二维码自动刷新、非 Windows 持久化及图片/语音/文件/群聊暂不支持。
+
+```sh
+npm test
+```
 
 ## 参考
 

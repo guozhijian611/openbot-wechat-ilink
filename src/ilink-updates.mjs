@@ -23,10 +23,10 @@ export async function fetchUpdates({ fetchImpl = fetch, baseUrl = ILINK_BASE_URL
 
 /** In-memory cursor and message-id deduplicator. Persist cursor only after accepted messages are durable. */
 export class UpdateConsumer {
-  constructor({ cursor = '', seenLimit = 5000 } = {}) {
+  constructor({ cursor = '', seen = [], seenLimit = 5000 } = {}) {
     this.cursor = cursor;
     this.seenLimit = seenLimit;
-    this.seen = new Set();
+    this.seen = new Set(seen.map(String));
   }
 
   accept(batch) {
@@ -53,6 +53,8 @@ export class UpdateConsumer {
     }
     if (allProcessed) this.cursor = batch.cursor ?? this.cursor;
   }
+
+  snapshot() { return { cursor: this.cursor, seen: [...this.seen] }; }
 }
 
 export async function pollOnceWithRetry(options, { attempts = 3, backoffMs = 100, sleep = delay } = {}) {
