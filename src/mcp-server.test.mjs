@@ -33,10 +33,10 @@ test('stdio MCP initialize and read-only tool calls keep stdout protocol-only', 
     send({ jsonrpc: '2.0', method: 'notifications/initialized', params: {} });
     send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
     const listed = await readResponse(2);
-    assert.deepEqual(listed.result.tools.map((tool) => tool.name).sort(), ['bridge_status', 'list_agents']);
+    assert.deepEqual(listed.result.tools.map((tool) => tool.name).sort(), ['bridge_start', 'bridge_status', 'bridge_stop', 'list_agents']);
     send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'bridge_status', arguments: {} } });
     const called = await readResponse(3);
-    assert.deepEqual(JSON.parse(called.result.content[0].text), { connected: false, agentId: null });
+    assert.deepEqual(JSON.parse(called.result.content[0].text), { running: false, state: 'stopped', agentId: null, authorized: false });
     assert.equal(stdout.split('\n').filter(Boolean).every((line) => JSON.parse(line).jsonrpc === '2.0'), true);
   } finally { child.kill(); await once(child, 'exit'); }
 });

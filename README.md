@@ -11,7 +11,7 @@ npm start -- run --agent <agent-id>
 npm start -- logout
 ```
 
-MCP client 可通过已安装的 `openbot-wechat-ilink-mcp` 命令启动本 façade。当前 MCP 工具只有只读 `list_agents`、`bridge_status`；扫码/启动/停止控制暂由本地 CLI 完成，MCP façade 不会返回 token，也不支持主动微信消息。
+MCP client 可通过已安装的 `openbot-wechat-ilink-mcp` 命令启动本 façade。工具包括 `list_agents`、`bridge_status`、`bridge_start` 和 `bridge_stop`；启动后须在本机终端完成微信扫码确认。工具不返回 token 或微信正文，也不支持主动发送微信消息。
 
 ## 权限与隐私
 

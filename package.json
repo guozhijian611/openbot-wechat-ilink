@@ -11,7 +11,7 @@
     "test": "node --test src/*.test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.27.1"
+    "@modelcontextprotocol/sdk": "1.32.2"
   },
   "bin": {
     "openbot-wechat-ilink-mcp": "src/mcp-server.mjs"
