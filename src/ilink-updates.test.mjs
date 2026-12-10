@@ -20,9 +20,24 @@ test('empty long poll preserves cursor and is not an error', async () => {
 
 test('deduplicates message ids and advances opaque cursor', () => {
   const consumer = new UpdateConsumer({ cursor: 'old' });
-  assert.equal(consumer.accept({ msgs: [{ message_id: '1' }, { message_id: '1' }, { message_id: '2' }], cursor: 'next' }).length, 2);
+  const batch = { msgs: [{ message_id: '1' }, { message_id: '1' }, { message_id: '2' }], cursor: 'next' };
+  assert.equal(consumer.accept(batch).length, 2);
+  consumer.commit(batch, batch.msgs);
   assert.equal(consumer.accept({ msgs: [{ message_id: '2' }], cursor: 'later' }).length, 0);
+  consumer.commit({ msgs: [{ message_id: '2' }], cursor: 'later' }, []);
   assert.equal(consumer.cursor, 'later');
+});
+
+test('does not confirm cursor on failed processing and allows successful retry', () => {
+  const consumer = new UpdateConsumer({ cursor: 'c0' });
+  const batch = { msgs: [{ message_id: '42' }], cursor: 'c1' };
+  assert.equal(consumer.accept(batch).length, 1);
+  consumer.commit(batch, []);
+  assert.equal(consumer.cursor, 'c0');
+  assert.equal(consumer.accept(batch).length, 1);
+  consumer.commit(batch, batch.msgs);
+  assert.equal(consumer.cursor, 'c1');
+  assert.equal(consumer.accept(batch).length, 0);
 });
 
 test('retries transient HTTP failures with bounded backoff', async () => {

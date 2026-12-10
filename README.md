@@ -1,31 +1,28 @@
 ﻿# OpenBot WeChat iLink
 
-Local bridge CLI. Requires Node.js 22+, OpenBot running as the same OS user, and Local scripts enabled on the chosen agent.
+本机运行的微信 iLink 桥接 CLI。需要 Node.js 22+、同一台电脑上的 OpenBot，以及在 OpenBot 权限设置中为所选 Agent 开启 **Local scripts**。
 
-## Run
+## 使用
 
 ```sh
 npm start -- agents
 npm start -- run --agent <agent-id>
-```
-
-`agents` lists agents that opted in to OpenBot Local scripts. Choose the intended primary agent explicitly, then run. The bridge prints the iLink QR URL; scan it using WeChat. `Ctrl+C` stops polling. The current version keeps the iLink credential and deduplication cursor in memory only, so a restart requires a fresh QR login and previously seen message IDs may be processed again. Do not run multiple copies for the same account.
-
-The initial CLI does not persist credentials or state. Phone verification code prompts, QR auto-refresh, durable deduplication, disconnect/credential deletion, and account management are not implemented yet. Only text messages with an original `context_token` are routed. The final agent answer is sent only to its inbound sender/chat context; there is no proactive send operation.
-
-## Local scripts permissions and deployment
-
-Enable **Local scripts** for the selected agent in its OpenBot Permissions settings. The permission is off by default. OpenBot exposes its API only on `127.0.0.1`; the bridge must run on the OpenBot host as the same OS user. Remote/hosted deployment is unsupported because it cannot reach that loopback API. Never expose or proxy its bearer token.
-
-The client reads `%APPDATA%\\OpenBot\\automation\\url` and `token` on Windows, `~/Library/Application Support/OpenBot/automation/` on macOS, and `~/.config/OpenBot/automation/` on Linux. `OPENBOT_AUTOMATION_DIR` overrides the folder.
-
-## Tests
-
-```sh
 npm test
 ```
 
-## References
+先用 `agents` 查看允许 Local scripts 的 Agent，再明确指定主 Agent。运行后会显示扫码链接；扫码授权后开始接收微信文本消息。Ctrl+C 停止。仅将 Agent 最终答复发回原始发送人和 `context_token` 对应会话，不主动发起新会话。
+
+## 安全与部署
+
+OpenBot Local scripts 默认关闭，须由用户/管理员在 Agent 的 Permissions 中启用。它只监听 `127.0.0.1`，令牌文件位于 `%APPDATA%\\OpenBot\\automation`（Windows）、`~/Library/Application Support/OpenBot/automation`（macOS）或 `~/.config/OpenBot/automation`（Linux）。桥接须在 OpenBot 主机以同一 OS 用户运行；远程/托管部署不能访问回环 API，不支持把令牌代理到网络。
+
+当前 iLink token、更新游标和去重集合只保存在内存。重启后需重新扫码；断开/解绑命令、持久化凭证与去重状态、手机验证码交互和二维码自动刷新尚未实现。遇到扫码过期、消息处理失败或发送失败时请停止并重新运行；游标在处理成功前不确认，消息会在下一轮重试。Node 进程崩溃时可能再次处理最近消息，因此 Agent 请求使用稳定 `clientMessageId` 幂等键。
+
+## 实现范围
+
+扫码、iLink 长轮询、文本消息路由、最终回复和 CLI 均有 mock 测试；尚未使用真实微信账号验证。图片、语音、文件和群聊未纳入本版。
+
+## 参考
 
 - [OpenBot Local scripts API](https://github.com/nightly-labs/openbot/blob/main/docs/automation.md)
-- [Tencent iLink plugin reference](https://github.com/Tencent/openclaw-weixin) (MIT licensed, OpenClaw integration)
+- [腾讯 iLink 官方插件（MIT）](https://github.com/Tencent/openclaw-weixin)

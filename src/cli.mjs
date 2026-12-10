@@ -34,11 +34,13 @@ export async function runBridge({ agentId, client, io = console, fetchImpl = fet
   const consumer = new UpdateConsumer();
   while (!signal?.aborted) {
     const batch = await pollOnceWithRetry({ fetchImpl, baseUrl: credentials.nextBaseUrl, token: credentials.token, cursor: consumer.cursor, signal });
-    for (const message of consumer.accept(batch)) {
-      try { await router(message); }
-      catch (error) { io.error(`Message processing failed: ${error.message}`); }
+    const fresh = consumer.accept(batch);
+    const processed = [];
+    for (const message of fresh) {
+      try { await router(message); processed.push(message); }
+      catch (error) { io.error(`Message processing failed; will retry from the same cursor: ${error.message}`); break; }
     }
-    consumer.cursor = batch.cursor;
+    consumer.commit(batch, processed);
   }
 }
 

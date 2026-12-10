@@ -31,17 +31,27 @@ export class UpdateConsumer {
 
   accept(batch) {
     const fresh = [];
+    const pending = new Set();
     for (const msg of batch.msgs ?? []) {
       const id = msg?.message_id;
       if (id == null) continue;
       const key = String(id);
-      if (this.seen.has(key)) continue;
+      if (this.seen.has(key) || pending.has(key)) continue;
       fresh.push(msg);
-      this.seen.add(key);
+      pending.add(key);
+    }
+    return fresh;
+  }
+
+  /** Confirm only messages whose downstream processing succeeded; keep cursor unchanged on any failure. */
+  commit(batch, processedMessages) {
+    const processed = new Set(processedMessages.map((msg) => String(msg.message_id)));
+    const allProcessed = (batch.msgs ?? []).every((msg) => msg?.message_id == null || this.seen.has(String(msg.message_id)) || processed.has(String(msg.message_id)));
+    for (const id of processed) {
+      this.seen.add(id);
       if (this.seen.size > this.seenLimit) this.seen.delete(this.seen.values().next().value);
     }
-    if (fresh.length === 0 || fresh.every((msg) => this.seen.has(String(msg.message_id)))) this.cursor = batch.cursor ?? this.cursor;
-    return fresh;
+    if (allProcessed) this.cursor = batch.cursor ?? this.cursor;
   }
 }
 
