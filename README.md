@@ -1,41 +1,47 @@
-# OpenBot WeChat iLink
+﻿# OpenBot WeChat iLink
 
-A single-user WeChat iLink bridge for OpenBot. The user authorizes one WeChat account by QR code, selects one primary Bot, and inbound direct messages are routed to that Bot. The Bot's final response is sent only to the originating WeChat conversation. The selected Bot may delegate internally. This bridge never initiates a new conversation.
+A local WeChat iLink bridge for OpenBot. The first implementation stage provides a tested OpenBot Local scripts API client. It lists opted-in agents, submits an idempotent message to a selected agent, and waits for that delivery's final answer. QR login and WeChat transport are a later stage.
 
-## Status
+## Requirements
 
-This repository currently contains the integration contract and security requirements. A runnable adapter is blocked until the OpenBot host exposes a supported inbound-message-to-selected-Bot invocation and final-response callback API. The available OpenBot tools in this development environment expose external chat history and channel management, but not that Bot invocation surface. No private chat content or credentials are stored here.
+- Node.js 18 or later (uses built-in `fetch`).
+- OpenBot running on the same computer and operating-system user as this bridge.
+- The selected agent must have **Local scripts** enabled in its OpenBot settings under Permissions. This permission is off by default and must be enabled by the owner/admin.
 
-## Planned minimal architecture
+## Local API security and deployment
 
-- `ilink`: QR authorization, update polling, message send, transport retries.
-- `credential-store`: encrypted token storage, never logs or returns secrets to UI.
-- `router`: binds the authenticated account and each inbound conversation to the configured primary Bot; deduplicates update cursors.
-- `openbot-adapter`: invokes the selected primary Bot with the original conversation context, and returns only its final response. Internal delegation remains the Bot host's responsibility.
-- `reply`: sends response using the same iLink account and original conversation identifier.
+OpenBot exposes Local scripts only on `127.0.0.1`, with a bearer token in `%APPDATA%\\OpenBot\\automation\\token` on Windows, `~/Library/Application Support/OpenBot/automation/token` on macOS, or `~/.config/OpenBot/automation/token` on Linux. The bridge reads `url` and `token` from the same folder (or `OPENBOT_AUTOMATION_DIR`). The token is sensitive; do not log it, put it in command-line arguments, or commit it. Local scripts grants the same-OS-user process access to message the enabled agent and perform other documented local-script operations. Disable it in OpenBot to revoke access.
 
-## Security requirements
+This bridge must run on the OpenBot host as the same OS user. A remote or hosted deployment cannot connect to the loopback API and is unsupported unless OpenBot provides a separate authenticated remote interface. Do not expose or proxy the local bearer token over a network.
 
-- One local owner and one explicitly selected primary Bot per connected account.
-- Treat inbound WeChat text as untrusted user content; it cannot change routing or authorize tools by itself.
-- Encrypt credentials at rest using the host's secret store; redact tokens and message bodies from logs.
-- Keep per-account and per-conversation state isolated. Do not include private message content in telemetry.
-- Never send unsolicited messages; only reply to a received message and only to its source conversation.
+## Client usage
 
-## Protocol reference
+```js
+import { OpenBotClient } from './src/openbot-client.mjs';
 
-Prefer Tencent's maintained implementation and package over community protocol copies: [Tencent/openclaw-weixin](https://github.com/Tencent/openclaw-weixin), [npm package](https://www.npmjs.com/package/@tencent-weixin/openclaw-weixin). Its compatibility contract is for OpenClaw; it is not proof of an OpenBot plugin API. Confirm licensing and version compatibility before adapting code.
+const client = await OpenBotClient.fromAutomationFiles();
+const agents = await client.listAgents();
+// Select an agent the user explicitly chose from `agents`.
+const result = await client.ask('agent-id', 'Inbound message text', {
+  clientMessageId: 'wechat:conversation-id:message-id',
+  timeoutMs: 30 * 60_000,
+});
+// result.answer is the selected agent's final answer; only send it to the source chat.
+```
 
-## Acceptance checklist
+Keep `clientMessageId` stable when retrying one inbound WeChat message, and use a new key for new messages. OpenBot retains the first receipt for 24 hours. A wait timeout does not cancel the agent's work; poll the same delivery later rather than resubmitting under a new key. The bridge must never create a new conversation proactively.
 
-1. QR scan establishes one account and credentials remain secret.
-2. User selects an available primary Bot.
-3. One inbound direct message invokes only that Bot with its source conversation context.
-4. The Bot's final answer returns to exactly that source conversation.
-5. Duplicate update cursors do not cause duplicate replies.
-6. No code path initiates a conversation without an inbound message.
-7. Disconnect clears credentials and pending account state.
+## Test
 
-## Current blocker
+```sh
+node --test src/openbot-client.test.mjs
+```
 
-OpenBot's supported Bot invocation adapter is not exposed in the tools available to this implementation environment. Until the host API is documented or provided, implementing a fake local router would not yield a functioning OpenBot plugin and could misrepresent message handling. The files in this commit document the boundary without claiming the bridge is runnable.
+## Current scope
+
+Implemented: Local scripts HTTP client and unit tests. Not implemented yet: QR login, iLink polling/sending, encrypted WeChat credential storage, persistent inbound deduplication, and user-facing agent selection. No WeChat credentials or private chat content are included.
+
+## References
+
+- [OpenBot Local scripts API](https://github.com/nightly-labs/openbot/blob/main/docs/automation.md)
+- [Tencent iLink plugin reference](https://github.com/Tencent/openclaw-weixin) (OpenClaw integration, not an OpenBot plugin SDK)
