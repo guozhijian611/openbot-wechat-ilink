@@ -1,0 +1,60 @@
+import { createInterface } from 'node:readline/promises';
+import { stdin, stdout } from 'node:process';
+import { OpenBotClient } from './openbot-client.mjs';
+import { requestQr, pollQrStatus, applyQrStatus, ILINK_BASE_URL } from './ilink-qr.mjs';
+import { fetchUpdates, UpdateConsumer, pollOnceWithRetry } from './ilink-updates.mjs';
+import { createInboundRouter, sendReply } from './ilink-reply.mjs';
+
+export function parseArgs(args) {
+  if (args[0] === 'agents' && args.length === 1) return { command: 'agents' };
+  if (args[0] === 'run') {
+    const i = args.indexOf('--agent');
+    if (i >= 0 && args[i + 1] && args.length === i + 2) return { command: 'run', agentId: args[i + 1] };
+  }
+  return null;
+}
+
+export async function runBridge({ agentId, client, io = console, fetchImpl = fetch, signal } = {}) {
+  const qr = await requestQr({ fetchImpl });
+  io.log(`Scan this WeChat QR URL: ${qr.url}`);
+  let session = qr.qrcode;
+  let apiBaseUrl = ILINK_BASE_URL;
+  let credentials;
+  while (!signal?.aborted) {
+    const status = await pollQrStatus({ qrcode: session, baseUrl: apiBaseUrl, fetchImpl, signal });
+    const mapped = applyQrStatus(status, apiBaseUrl);
+    apiBaseUrl = mapped.nextBaseUrl;
+    if (mapped.state === 'confirmed') { credentials = mapped; break; }
+    if (['expired', 'verify_code_blocked', 'binded_redirect'].includes(mapped.state)) throw new Error(`QR login ended: ${mapped.state}`);
+    if (mapped.state === 'need_verifycode') throw new Error('This account requires a phone verification code; interactive PIN entry is not implemented in this CLI.');
+  }
+  if (!credentials) return;
+
+  const router = createInboundRouter({ agentClient: client, agentId, send: (opts) => sendReply({ ...opts, fetchImpl, token: credentials.token, baseUrl: credentials.nextBaseUrl }) });
+  const consumer = new UpdateConsumer();
+  while (!signal?.aborted) {
+    const batch = await pollOnceWithRetry({ fetchImpl, baseUrl: credentials.nextBaseUrl, token: credentials.token, cursor: consumer.cursor, signal });
+    for (const message of consumer.accept(batch)) {
+      try { await router(message); }
+      catch (error) { io.error(`Message processing failed: ${error.message}`); }
+    }
+    consumer.cursor = batch.cursor;
+  }
+}
+
+async function main(args) {
+  const parsed = parseArgs(args);
+  if (!parsed) { console.error('Usage: npm start -- agents | run --agent <agent-id>'); process.exitCode = 2; return; }
+  const client = await OpenBotClient.fromAutomationFiles();
+  if (parsed.command === 'agents') {
+    for (const agent of await client.listAgents()) console.log(`${agent.id}\t${agent.name}`);
+    return;
+  }
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.once('SIGINT', stop); process.once('SIGTERM', stop);
+  try { await runBridge({ agentId: parsed.agentId, client, signal: controller.signal }); }
+  finally { process.off('SIGINT', stop); process.off('SIGTERM', stop); }
+}
+
+if (import.meta.url === new URL(`file://${process.argv[1]}`).href) await main(process.argv.slice(2));

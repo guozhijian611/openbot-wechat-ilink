@@ -1,47 +1,31 @@
 ﻿# OpenBot WeChat iLink
 
-A local WeChat iLink bridge for OpenBot. The first implementation stage provides a tested OpenBot Local scripts API client. It lists opted-in agents, submits an idempotent message to a selected agent, and waits for that delivery's final answer. QR login and WeChat transport are a later stage.
+Local bridge CLI. Requires Node.js 22+, OpenBot running as the same OS user, and Local scripts enabled on the chosen agent.
 
-## Requirements
-
-- Node.js 18 or later (uses built-in `fetch`).
-- OpenBot running on the same computer and operating-system user as this bridge.
-- The selected agent must have **Local scripts** enabled in its OpenBot settings under Permissions. This permission is off by default and must be enabled by the owner/admin.
-
-## Local API security and deployment
-
-OpenBot exposes Local scripts only on `127.0.0.1`, with a bearer token in `%APPDATA%\\OpenBot\\automation\\token` on Windows, `~/Library/Application Support/OpenBot/automation/token` on macOS, or `~/.config/OpenBot/automation/token` on Linux. The bridge reads `url` and `token` from the same folder (or `OPENBOT_AUTOMATION_DIR`). The token is sensitive; do not log it, put it in command-line arguments, or commit it. Local scripts grants the same-OS-user process access to message the enabled agent and perform other documented local-script operations. Disable it in OpenBot to revoke access.
-
-This bridge must run on the OpenBot host as the same OS user. A remote or hosted deployment cannot connect to the loopback API and is unsupported unless OpenBot provides a separate authenticated remote interface. Do not expose or proxy the local bearer token over a network.
-
-## Client usage
-
-```js
-import { OpenBotClient } from './src/openbot-client.mjs';
-
-const client = await OpenBotClient.fromAutomationFiles();
-const agents = await client.listAgents();
-// Select an agent the user explicitly chose from `agents`.
-const result = await client.ask('agent-id', 'Inbound message text', {
-  clientMessageId: 'wechat:conversation-id:message-id',
-  timeoutMs: 30 * 60_000,
-});
-// result.answer is the selected agent's final answer; only send it to the source chat.
-```
-
-Keep `clientMessageId` stable when retrying one inbound WeChat message, and use a new key for new messages. OpenBot retains the first receipt for 24 hours. A wait timeout does not cancel the agent's work; poll the same delivery later rather than resubmitting under a new key. The bridge must never create a new conversation proactively.
-
-## Test
+## Run
 
 ```sh
-node --test src/openbot-client.test.mjs
+npm start -- agents
+npm start -- run --agent <agent-id>
 ```
 
-## Current scope
+`agents` lists agents that opted in to OpenBot Local scripts. Choose the intended primary agent explicitly, then run. The bridge prints the iLink QR URL; scan it using WeChat. `Ctrl+C` stops polling. The current version keeps the iLink credential and deduplication cursor in memory only, so a restart requires a fresh QR login and previously seen message IDs may be processed again. Do not run multiple copies for the same account.
 
-Implemented: Local scripts HTTP client and unit tests. Not implemented yet: QR login, iLink polling/sending, encrypted WeChat credential storage, persistent inbound deduplication, and user-facing agent selection. No WeChat credentials or private chat content are included.
+The initial CLI does not persist credentials or state. Phone verification code prompts, QR auto-refresh, durable deduplication, disconnect/credential deletion, and account management are not implemented yet. Only text messages with an original `context_token` are routed. The final agent answer is sent only to its inbound sender/chat context; there is no proactive send operation.
+
+## Local scripts permissions and deployment
+
+Enable **Local scripts** for the selected agent in its OpenBot Permissions settings. The permission is off by default. OpenBot exposes its API only on `127.0.0.1`; the bridge must run on the OpenBot host as the same OS user. Remote/hosted deployment is unsupported because it cannot reach that loopback API. Never expose or proxy its bearer token.
+
+The client reads `%APPDATA%\\OpenBot\\automation\\url` and `token` on Windows, `~/Library/Application Support/OpenBot/automation/` on macOS, and `~/.config/OpenBot/automation/` on Linux. `OPENBOT_AUTOMATION_DIR` overrides the folder.
+
+## Tests
+
+```sh
+npm test
+```
 
 ## References
 
 - [OpenBot Local scripts API](https://github.com/nightly-labs/openbot/blob/main/docs/automation.md)
-- [Tencent iLink plugin reference](https://github.com/Tencent/openclaw-weixin) (OpenClaw integration, not an OpenBot plugin SDK)
+- [Tencent iLink plugin reference](https://github.com/Tencent/openclaw-weixin) (MIT licensed, OpenClaw integration)
